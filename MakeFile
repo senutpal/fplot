@@ -1,0 +1,107 @@
+# Compiler and flags
+CC = gcc
+CFLAGS = -Wall -Wextra -std=c11 -O2
+LDFLAGS = -lSDL3 -lm
+
+# SDL3 paths (adjust these based on your installation)
+SDL3_INCLUDE = C:/SDL3/include
+SDL3_LIB = C:/SDL3/lib
+
+# Platform detection
+ifeq ($(OS),Windows_NT)
+    # Windows-specific settings
+    CFLAGS += -I$(SDL3_INCLUDE)
+    LDFLAGS := -L$(SDL3_LIB) $(LDFLAGS)
+    TARGET = plot.exe
+    RM = del /Q
+    PATH_SEP = ;
+    SET_PATH = set PATH=$(SDL3_LIB)$(PATH_SEP)%PATH% &&
+else
+    # Linux/Mac settings
+    UNAME_S := $(shell uname -s)
+    ifeq ($(UNAME_S),Linux)
+        CFLAGS += $(shell pkg-config --cflags sdl3)
+        LDFLAGS := $(shell pkg-config --libs sdl3) $(LDFLAGS)
+    endif
+    ifeq ($(UNAME_S),Darwin)
+        CFLAGS += $(shell pkg-config --cflags sdl3)
+        LDFLAGS := $(shell pkg-config --libs sdl3) $(LDFLAGS)
+    endif
+    TARGET = plot
+    RM = rm -f
+    SET_PATH =
+endif
+
+# Source files
+SOURCES = plot.c tinyexpr.c
+HEADERS = tinyexpr.h
+OBJECTS = $(SOURCES:.c=.o)
+
+# Default target
+all: $(TARGET)
+
+# Build the executable
+$(TARGET): $(OBJECTS)
+	$(CC) $(OBJECTS) $(LDFLAGS) -o $(TARGET)
+	@echo Build complete: $(TARGET)
+
+# Compile object files
+%.o: %.c $(HEADERS)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Run with default function
+run: $(TARGET)
+	$(SET_PATH) ./$(TARGET) "sin(x)"
+
+# Run with custom function (usage: make test EXPR="x^2")
+test: $(TARGET)
+	$(SET_PATH) ./$(TARGET) $(EXPR)
+
+# Clean build artifacts
+clean:
+	$(RM) $(OBJECTS) $(TARGET)
+ifeq ($(OS),Windows_NT)
+	@echo Clean complete (Windows)
+else
+	@echo Clean complete (Unix)
+endif
+
+# Rebuild from scratch
+rebuild: clean all
+
+# Install (Linux/Mac only)
+install: $(TARGET)
+ifneq ($(OS),Windows_NT)
+	install -m 755 $(TARGET) /usr/local/bin/
+	@echo Installed to /usr/local/bin/$(TARGET)
+else
+	@echo Install target not supported on Windows
+endif
+
+# Uninstall (Linux/Mac only)
+uninstall:
+ifneq ($(OS),Windows_NT)
+	$(RM) /usr/local/bin/$(TARGET)
+	@echo Uninstalled from /usr/local/bin/$(TARGET)
+else
+	@echo Uninstall target not supported on Windows
+endif
+
+# Help
+help:
+	@echo Available targets:
+	@echo   make          - Build the project
+	@echo   make run      - Build and run with sin(x)
+	@echo   make test EXPR="x^2" - Build and run with custom expression
+	@echo   make clean    - Remove build artifacts
+	@echo   make rebuild  - Clean and rebuild
+	@echo   make install  - Install to system (Linux/Mac only)
+	@echo   make help     - Show this help message
+	@echo
+	@echo Examples:
+	@echo   make test EXPR="cos(x)*exp(-x/5)"
+	@echo   make test EXPR="x^2 - 4*x + 3"
+	@echo   make test EXPR="tan(x)"
+
+# Phony targets (not actual files)
+.PHONY: all run test clean rebuild install uninstall help
